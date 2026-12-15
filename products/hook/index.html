@@ -35,7 +35,7 @@ form:has([aria-invalid]) + p{color:#ac251c}
 <noscript>Enable JavaScript to open this preview.</noscript>
 </main>
 <script type="module">
-const settings={"salt":"H/Bkv9iwkeGXg2jlabAbcg==","iterations":600000,"manifest":"U8fHSiIgNci4z8oCi71D4OZRis3/457eW7DCZhq0iVmj6b6bWlP/xFF0PKSR0O50AOCvp2vGNqGp2fgZ"}
+const settings={"salt":"GNkgR2EOJemSob+kY375SQ==","iterations":600000,"manifest":"DJSkXTNH3plpn5FI3Q0sWIg285yD2BWXxYr1SRabR5Uzh98uh0dxyrIRpudSj80r5lqBkv5b4M+WOCYt"}
 // The gate runs from both the project root and its nested product pages.
 const root=location.pathname.replace(/(?:products\/[a-z0-9-]+\/)?(?:index\.html)?$/,'')
 const form=document.querySelector('form')
@@ -66,17 +66,21 @@ async function start(key,name){
   const end=data.indexOf(10)
   const {files,models,photos}=JSON.parse(decoder.decode(data.subarray(0,end)))
   let offset=end+1, css
-  const urls={}
+  const urls={}, previews={}
   for(const [path,type,length] of files){
     const part=data.subarray(offset,offset+length)
     offset+=length
     if(path==='style')css=decoder.decode(part)
+    else if(path.startsWith('preview/')){
+      const original=path.slice('preview'.length)
+      previews[original]=URL.createObjectURL(new Blob([part],{type}))+'#'+original
+    }
     // Keep the suffix so the gallery can identify drawings and wide shots.
     else urls[path]=URL.createObjectURL(new Blob([part],{type}))+'#'+path
   }
   const style=document.createElement('style')
   style.textContent=css.replace(/url\((\/[^)]+)\)/g,(_,path)=>'url("'+urls[path]+'")')
-  // Load a full-resolution editorial photo only when its product is viewed.
+  // Load full-resolution photos only as they approach the viewport.
   // Reuse the same URL across the tile, detail page and enlarged view.
   const pending=new Map()
   function photo(path){
@@ -88,7 +92,7 @@ async function start(key,name){
     }).finally(()=>pending.delete(path)))
     return pending.get(path)
   }
-  globalThis.serie0Pages={root,urls,photos,photo,shadowWorker:urls.worker,
+  globalThis.serie0Pages={root,urls,previews,photos,photo,shadowWorker:urls.worker,
     model:(handle,signal)=>load(key,models[handle],signal)}
   const mount=document.createElement('div')
   mount.id='root'
