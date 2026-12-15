@@ -35,7 +35,7 @@ form:has([aria-invalid]) + p{color:#ac251c}
 <noscript>Enable JavaScript to open this preview.</noscript>
 </main>
 <script type="module">
-const settings={"salt":"BBUt5PhNmEQ9Wof5jZJh1Q==","iterations":600000,"manifest":"E6ys2UHSdhSwXbgMZQVhXvaeL3JLaeSjPdLzkcMtSB4IVeouDShkkwp0DUFLV3mORP/WQYKdJvZsr+/l"}
+const settings={"salt":"+tNTQa15ItIzSq1j8aopyQ==","iterations":600000,"manifest":"1WYeYbg4XeKSzkE4DaoUExPNCHiaZjW1Hb5dSepIUf8DolMjEVjB21Uj46iSSedN65f6HVKp1YmLWn/Y"}
 // The gate runs from both the project root and its nested product pages.
 const root=location.pathname.replace(/(?:products\/[a-z0-9-]+\/)?(?:index\.html)?$/,'')
 const form=document.querySelector('form')
@@ -64,7 +64,7 @@ async function load(key,name,signal){
 async function start(key,name){
   const data=new Uint8Array(await load(key,name))
   const end=data.indexOf(10)
-  const {files,models}=JSON.parse(decoder.decode(data.subarray(0,end)))
+  const {files,models,photos}=JSON.parse(decoder.decode(data.subarray(0,end)))
   let offset=end+1, css
   const urls={}
   for(const [path,type,length] of files){
@@ -76,7 +76,19 @@ async function start(key,name){
   }
   const style=document.createElement('style')
   style.textContent=css.replace(/url\((\/[^)]+)\)/g,(_,path)=>'url("'+urls[path]+'")')
-  globalThis.serie0Pages={root,urls,shadowWorker:urls.worker,
+  // Load a full-resolution editorial photo only when its product is viewed.
+  // Reuse the same URL across the tile, detail page and enlarged view.
+  const pending=new Map()
+  function photo(path){
+    if(urls[path])return Promise.resolve(urls[path])
+    if(!pending.has(path))pending.set(path,load(key,photos[path]).then(bytes=>{
+      const url=URL.createObjectURL(new Blob([bytes],{type:'image/webp'}))+'#'+path
+      urls[path]=url
+      return url
+    }).finally(()=>pending.delete(path)))
+    return pending.get(path)
+  }
+  globalThis.serie0Pages={root,urls,photos,photo,shadowWorker:urls.worker,
     model:(handle,signal)=>load(key,models[handle],signal)}
   const mount=document.createElement('div')
   mount.id='root'
